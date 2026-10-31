@@ -225,5 +225,17 @@ $(() => {
                 $('#seatbelt-icon-wrapper').fadeOut(200);
             }
         }
+
+        // ==========================================================
+        // NUEVO: OCULTAR/MOSTRAR TODO EL HUD DESDE OTROS SCRIPTS
+        // ==========================================================
+        if (e.action === "hideAllHud") {
+            $("body").fadeOut(200);
+        }
+
+        if (e.action === "showAllHud") {
+            $("body").fadeIn(200);
+        }
+
     });
 });

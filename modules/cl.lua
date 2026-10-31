@@ -13,6 +13,7 @@ local lastAcceleration = 0
 local isLimiterActive = false
 local currentSpeedLimit = 0
 local isSeatbeltOn = false -- Estado local para rastrear si el cinturón está puesto
+local isHudHidden = false -- NUEVO: Control para ocultar el HUD desde otros scripts
 
 -- Función auxiliar para obtener la dirección de la brújula (N, NE, E, SE, S, SO, O, NO)
 local function GetCompassDirection()
@@ -112,22 +113,22 @@ local weaponHudVisible = false
 
 -- Armas que no usan munición (no mostrar HUD)
 local noAmmoWeapons = {
-    [GetHashKey("WEAPON_UNARMED")]    = true,
-    [GetHashKey("WEAPON_KNIFE")]      = true,
+    [GetHashKey("WEAPON_UNARMED")] = true,
+    [GetHashKey("WEAPON_KNIFE")] = true,
     [GetHashKey("WEAPON_NIGHTSTICK")] = true,
-    [GetHashKey("WEAPON_HAMMER")]     = true,
-    [GetHashKey("WEAPON_BAT")]        = true,
-    [GetHashKey("WEAPON_CROWBAR")]    = true,
-    [GetHashKey("WEAPON_GOLFCLUB")]   = true,
-    [GetHashKey("WEAPON_BOTTLE")]     = true,
-    [GetHashKey("WEAPON_DAGGER")]     = true,
-    [GetHashKey("WEAPON_HATCHET")]    = true,
-    [GetHashKey("WEAPON_MACHETE")]    = true,
-    [GetHashKey("WEAPON_SWITCHBLADE")]= true,
-    [GetHashKey("WEAPON_POOLCUE")]    = true,
-    [GetHashKey("WEAPON_WRENCH")]     = true,
-    [GetHashKey("WEAPON_BATTLEAXE")]  = true,
-    [GetHashKey("WEAPON_STONE_HATCHET")] = true,
+    [GetHashKey("WEAPON_HAMMER")] = true,
+    [GetHashKey("WEAPON_BAT")] = true,
+    [GetHashKey("WEAPON_CROWBAR")] = true,
+    [GetHashKey("WEAPON_GOLFCLUB")] = true,
+    [GetHashKey("WEAPON_BOTTLE")] = true,
+    [GetHashKey("WEAPON_DAGGER")] = true,
+    [GetHashKey("WEAPON_HATCHET")] = true,
+    [GetHashKey("WEAPON_MACHETE")] = true,
+    [GetHashKey("WEAPON_SWITCHBLADE")] = true,
+    [GetHashKey("WEAPON_POOLCUE")] = true,
+    [GetHashKey("WEAPON_WRENCH")] = true,
+    [GetHashKey("WEAPON_BATTLEAXE")] = true,
+    [GetHashKey("WEAPON_STONE_HATCHET")] = true
 }
 
 Citizen.CreateThread(function()
@@ -136,8 +137,8 @@ Citizen.CreateThread(function()
         local ped = PlayerPedId()
 
         -- Ocultar componentes HUD nativos de GTA5 cada frame
-        HideHudComponentThisFrame(2)  -- Reticle / punto de mira
-        HideHudComponentThisFrame(3)  -- Ammo counter nativo
+        HideHudComponentThisFrame(2) -- Reticle / punto de mira
+        HideHudComponentThisFrame(3) -- Ammo counter nativo
         HideHudComponentThisFrame(20) -- Weapon icon / arma abajo derecha
 
         -- GetCurrentPedWeapon devuelve (hash, true/false si lleva arma)
@@ -147,23 +148,23 @@ Citizen.CreateThread(function()
         if isArmed and weaponHash ~= 0 and not noAmmoWeapons[weaponHash] then
             -- GetAmmoInClip devuelve (bool, ammoCount) en FiveM
             local _, ammoInClip = GetAmmoInClip(ped, weaponHash)
-            local clipSize      = GetWeaponClipSize(weaponHash)
+            local clipSize = GetWeaponClipSize(weaponHash)
             -- GetAmmoInPedWeapon devuelve el TOTAL acumulado (lo que gestiona QBCore/qb-weapons)
-            local totalAmmo     = GetAmmoInPedWeapon(ped, weaponHash)
+            local totalAmmo = GetAmmoInPedWeapon(ped, weaponHash)
             -- Reserva = total - cargador actual
-            local reserveAmmo   = math.max(0, totalAmmo - ammoInClip)
+            local reserveAmmo = math.max(0, totalAmmo - ammoInClip)
 
             -- Solo enviar mensaje si algo cambió (optimización)
             if weaponHash ~= lastWeaponHash or ammoInClip ~= lastAmmoInClip or reserveAmmo ~= lastAmmoReserve then
-                lastWeaponHash  = weaponHash
-                lastAmmoInClip  = ammoInClip
+                lastWeaponHash = weaponHash
+                lastAmmoInClip = ammoInClip
                 lastAmmoReserve = reserveAmmo
 
                 SendNUIMessage({
-                    action      = "updateWeaponHud",
-                    show        = true,
-                    ammoInClip  = ammoInClip,
-                    clipSize    = clipSize,
+                    action = "updateWeaponHud",
+                    show = true,
+                    ammoInClip = ammoInClip,
+                    clipSize = clipSize,
                     reserveAmmo = reserveAmmo
                 })
                 weaponHudVisible = true
@@ -173,14 +174,14 @@ Citizen.CreateThread(function()
             if weaponHudVisible then
                 SendNUIMessage({
                     action = "updateWeaponHud",
-                    show   = false,
-                    ammoInClip  = 0,
-                    clipSize    = 0,
+                    show = false,
+                    ammoInClip = 0,
+                    clipSize = 0,
                     reserveAmmo = 0
                 })
                 weaponHudVisible = false
-                lastWeaponHash  = 0
-                lastAmmoInClip  = -1
+                lastWeaponHash = 0
+                lastAmmoInClip = -1
                 lastAmmoReserve = -1
             end
         end
@@ -192,17 +193,19 @@ Citizen.CreateThread(function()
         local msec = 1000
         local ped = PlayerPedId()
 
-        SendNUIMessage({
-            action = "u-hud",
-            vida = GetEntityHealth(ped) - 100,
-            hunger = hunger,
-            thirst = thirst,
-            escudo = GetPedArmour(ped),
-            stamina = 100 - GetPlayerSprintStaminaRemaining(PlayerId()),
-            oxigeno = GetPlayerUnderwaterTimeRemaining(PlayerId()) * 10,
-            enVeh = IsPedInAnyVehicle(PlayerPedId())
-        })
-        DisplayRadar(IsPedInAnyVehicle(PlayerPedId()) or minimapManualVisible)
+        if not isHudHidden then
+            SendNUIMessage({
+                action = "u-hud",
+                vida = GetEntityHealth(ped) - 100,
+                hunger = hunger,
+                thirst = thirst,
+                escudo = GetPedArmour(ped),
+                stamina = 100 - GetPlayerSprintStaminaRemaining(PlayerId()),
+                oxigeno = GetPlayerUnderwaterTimeRemaining(PlayerId()) * 10,
+                enVeh = IsPedInAnyVehicle(ped)
+            })
+            DisplayRadar(IsPedInAnyVehicle(ped) or minimapManualVisible)
+        end
         Wait(msec)
     end
 end)
@@ -269,10 +272,15 @@ Citizen.CreateThread(function()
     while true do
         Citizen.Wait(100)
 
-        local ped = GetPlayerPed(-1)
+        local ped = PlayerPedId()
         SetRadarZoom(1100)
 
         local currentRadarVisible = IsPedInAnyVehicle(ped, true) or minimapManualVisible
+
+        -- Si un script externo (concesionario) pidió ocultarlo, forzamos a apagarse
+        if isHudHidden then
+            currentRadarVisible = false
+        end
 
         if currentRadarVisible ~= lastMinimapBorderState then
             lastMinimapBorderState = currentRadarVisible
@@ -330,8 +338,8 @@ Citizen.CreateThread(function()
         local ped = PlayerPedId()
         local delay = 500 -- Retraso por defecto (a pie)
 
-        -- 1. Comprobar si el jugador está en un vehículo
-        if IsPedInAnyVehicle(ped, false) then
+        -- 1. Comprobar si el jugador está en un vehículo y el HUD NO está bloqueado
+        if IsPedInAnyVehicle(ped, false) and not isHudHidden then
             local vehicle = GetVehiclePedIsIn(ped, false)
             local fuel = GetVehicleFuelLevel(vehicle) -- ¡NUEVO! Obtiene el nivel de combustible (0.0 a 100.0)
             local speed = GetEntitySpeed(vehicle) * 3.6
@@ -439,55 +447,128 @@ local function SendLimiterStatus(active)
     })
 end
 
+-- ==========================================================================
+-- FUNCIONES GLOBALES PARA EXPORTS (LIMITADOR Y CRUCERO)
+-- ==========================================================================
+local isCruiseActive = false
+local cruiseSpeed = 0
+
+function ToggleLimiter()
+    local ped = PlayerPedId()
+    local vehicle = GetVehiclePedIsIn(ped, false)
+    if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped then
+        return
+    end
+
+    isLimiterActive = not isLimiterActive
+
+    if isLimiterActive then
+        local currentSpeed = GetEntitySpeed(vehicle) * 3.6
+        currentSpeedLimit = math.ceil(currentSpeed)
+        QBCore.Functions.Notify("Limitador ACTIVO: " .. currentSpeedLimit .. " KM/H", "success", 2500)
+    else
+        currentSpeedLimit = 0
+        SetVehicleMaxSpeed(vehicle, 999.0)
+        QBCore.Functions.Notify("Limitador DESACTIVO", "error", 2500)
+    end
+    SendLimiterStatus(isLimiterActive)
+end
+exports('ToggleLimiter', ToggleLimiter)
+
+function ToggleCruise()
+    local ped = PlayerPedId()
+    local vehicle = GetVehiclePedIsIn(ped, false)
+    if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped then
+        return
+    end
+
+    isCruiseActive = not isCruiseActive
+
+    if isCruiseActive then
+        cruiseSpeed = GetEntitySpeed(vehicle)
+        if cruiseSpeed > 5.0 then -- Solo se activa si vas a más de ~18 km/h
+            QBCore.Functions.Notify("Crucero ACTIVO a " .. math.ceil(cruiseSpeed * 3.6) .. " KM/H", "success", 2500)
+        else
+            isCruiseActive = false
+            QBCore.Functions.Notify("Vas demasiado lento para el crucero", "error", 2500)
+        end
+    else
+        cruiseSpeed = 0
+        QBCore.Functions.Notify("Crucero DESACTIVO", "error", 2500)
+    end
+end
+exports('ToggleCruise', ToggleCruise)
+
+exports('ToggleVisibility', function(visible)
+    isHudHidden = not visible
+    if isHudHidden then
+        DisplayRadar(false)
+        SendNUIMessage({
+            action = "hideAllHud"
+        })
+    else
+        local currentRadarVisible = IsPedInAnyVehicle(PlayerPedId(), true) or minimapManualVisible
+        DisplayRadar(currentRadarVisible)
+        SendNUIMessage({
+            action = "showAllHud"
+        })
+    end
+end)
+
+-- ==========================================================================
+-- HILO DEL LIMITADOR Y CRUCERO
+-- ==========================================================================
 Citizen.CreateThread(function()
     while true do
-        Citizen.Wait(5) -- Chequeo rápido para la pulsación de tecla y la limitación
+        Citizen.Wait(5)
 
         local ped = PlayerPedId()
         local vehicle = GetVehiclePedIsIn(ped, false)
-        local isDriver = IsPedInAnyVehicle(ped, false) and GetPedInVehicleSeat(vehicle, -1) == ped
+        local isDriver = vehicle ~= 0 and GetPedInVehicleSeat(vehicle, -1) == ped
 
         if isDriver then
-            -- 1. Manejo de la tecla (Control: 0 es el grupo por defecto del teclado/ratón)
+            -- 1. Manejo de la tecla del Limitador (Y / 246 por defecto)
             if IsControlJustReleased(0, 246) then
-                isLimiterActive = not isLimiterActive -- Alterna el estado (ON/OFF)
-
-                if isLimiterActive then
-                    -- Limitador activado: Coge la velocidad actual como límite
-                    local currentSpeed = GetEntitySpeed(vehicle) * 3.6 -- Convierte m/s a km/h
-                    currentSpeedLimit = math.ceil(currentSpeed) -- Redondea el límite hacia arriba
-
-                    QBCore.Functions.Notify("Limitador ACTIVO: " .. currentSpeedLimit .. " KM/H", "success", 2500)
-                else
-                    -- Limitador desactivado: Quita cualquier límite
-                    currentSpeedLimit = 0
-                    SetVehicleMaxSpeed(vehicle, 999.0)
-                    QBCore.Functions.Notify("Limitador DESACTIVO", "error", 2500)
-                end
-
-                -- Enviar estado a la interfaz de usuario (HTML/JS)
-                SendLimiterStatus(isLimiterActive)
+                ToggleLimiter()
             end
 
-            -- 2. Forzar la velocidad si el limitador está activo
+            -- 2. Físicas del Limitador
             if isLimiterActive then
-                local limitSpeedMs = currentSpeedLimit / 3.6 -- Límite convertido de km/h a m/s
-
-                -- Esto ajusta el "tope" de velocidad del motor del vehículo
+                local limitSpeedMs = currentSpeedLimit / 3.6
                 SetVehicleMaxSpeed(vehicle, limitSpeedMs)
             else
-                -- Siempre asegura que el vehículo pueda alcanzar su velocidad normal si el limitador está OFF
                 SetVehicleMaxSpeed(vehicle, 999.0)
             end
+
+            -- 3. Físicas del Crucero (Mantiene la velocidad sola)
+            if isCruiseActive then
+                local actualSpeed = GetEntitySpeed(vehicle)
+
+                -- Sistema Anti-Choques: Si frena (S), frena de mano (Espacio) o choca (pierde > 5m/s de golpe)
+                if IsControlPressed(2, 72) or IsControlPressed(2, 76) or (cruiseSpeed - actualSpeed) > 5.0 then
+                    isCruiseActive = false
+                    QBCore.Functions.Notify("Crucero DESACTIVO", "error", 2500)
+                else
+                    -- SOLUCIÓN AL EFECTO COCHE VOLADOR:
+                    -- Solo empujamos el coche mágicamente si TODAS las ruedas están firmes en el suelo.
+                    -- Si pillas un bordillo (como en el vídeo), cortará el motor un milisegundo, 
+                    -- la gravedad lo estabilizará, y volverá a empujar sin surfear paredes.
+                    if IsVehicleOnAllWheels(vehicle) then
+                        SetVehicleForwardSpeed(vehicle, cruiseSpeed)
+                    end
+                end
+            end
         else
-            -- Si el conductor sale del vehículo y el limitador estaba activo, lo desactiva.
+            -- Si se baja del coche, se apaga todo por seguridad
             if isLimiterActive then
                 isLimiterActive = false
                 currentSpeedLimit = 0
-                -- Asegura que la NUI sepa que se ha desactivado
-                SendLimiterStatus(isLimiterActive)
+                SendLimiterStatus(false)
             end
-            -- Cuando no está en un vehículo, podemos esperar más para ahorrar recursos
+            if isCruiseActive then
+                isCruiseActive = false
+                cruiseSpeed = 0
+            end
             Citizen.Wait(500)
         end
     end

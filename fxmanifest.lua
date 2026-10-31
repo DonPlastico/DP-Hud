@@ -11,12 +11,6 @@ client_scripts {
 	'modules/cl.lua',
 }
 
-
-files {
-	'*.dll',
-	'stream/*.gfx'
-}
-
 ui_page 'nui/index.html'
 
 files {
